@@ -8,6 +8,7 @@ import { services as initialServices, Service } from '@/data/services';
 import { servicePageTemplates as initialServicePages, ServicePageTemplate } from '@/data/servicePages';
 import { locations as initialLocations, Location } from '@/data/locations';
 import { locationContent as initialLocationContent, LocationContent } from '@/data/locationContent';
+import { TeamMember } from '@/data/team';
 
 // Type definitions
 export interface ContactMessage {
@@ -303,6 +304,17 @@ export async function initDb() {
       passwordHash VARCHAR(100) NOT NULL,
       createdAt VARCHAR(50),
       updatedAt VARCHAR(50)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  // 8. Create Team Members table (shown on the About page, no seed data)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS team_members (
+      id VARCHAR(50) PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      position VARCHAR(100) NOT NULL,
+      image VARCHAR(500),
+      sortOrder INT NOT NULL DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
 
@@ -872,6 +884,44 @@ export async function updateAdminPassword(username: string, passwordHash: string
     console.error('Error updating admin password in MySQL:', err);
     return false;
   }
+}
+
+// 8. Team members — row-level writes, so one failed save can't wipe the list
+export async function getTeamMembers(): Promise<TeamMember[]> {
+  await ensureInit();
+  const [rows] = await getPool().query('SELECT * FROM team_members ORDER BY sortOrder, name, id');
+  return (rows as any[]).map((r) => ({
+    id: r.id,
+    name: r.name,
+    position: r.position,
+    image: r.image || '',
+    sortOrder: r.sortOrder,
+  }));
+}
+
+export async function createTeamMember(m: TeamMember): Promise<void> {
+  await ensureInit();
+  await getPool().query(
+    'INSERT INTO team_members (id, name, position, image, sortOrder) VALUES (?, ?, ?, ?, ?)',
+    [m.id, m.name, m.position, m.image, m.sortOrder]
+  );
+}
+
+/** Returns false when no member has this id. */
+export async function updateTeamMember(m: TeamMember): Promise<boolean> {
+  await ensureInit();
+  const [result] = await getPool().query(
+    'UPDATE team_members SET name = ?, position = ?, image = ?, sortOrder = ? WHERE id = ?',
+    [m.name, m.position, m.image, m.sortOrder, m.id]
+  );
+  return (result as any).affectedRows > 0;
+}
+
+/** Returns false when no member has this id. */
+export async function deleteTeamMember(id: string): Promise<boolean> {
+  await ensureInit();
+  const [result] = await getPool().query('DELETE FROM team_members WHERE id = ?', [id]);
+  return (result as any).affectedRows > 0;
 }
 
 // --- Derived dynamic async helpers for Blogs ---

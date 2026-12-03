@@ -1,5 +1,7 @@
 import { Metadata } from 'next';
 import { ogImage } from '@/lib/seo';
+import { getTeamMembers } from '@/lib/db';
+import { TeamMember, initials } from '@/data/team';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -59,7 +61,24 @@ const milestones = [
   { year: '2026', title: 'AI & Automation Focus', description: 'Expanded into AI-powered web solutions, automation, and WhatsApp Business integration.' },
 ];
 
-export default function AboutPage() {
+// Admin saves refresh this page right away; this is the safety net
+export const revalidate = 300;
+
+async function loadTeam(): Promise<TeamMember[]> {
+  try {
+    return await getTeamMembers();
+  } catch (err) {
+    // A build must not fail over this section. At runtime, rethrow so Next
+    // keeps serving the last good page instead of caching one without the team.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw err;
+    console.error('About page: could not load team members', err);
+    return [];
+  }
+}
+
+export default async function AboutPage() {
+  const team = await loadTeam();
+
   return (
     <>
       {/* Hero */}
@@ -211,6 +230,49 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      {/* Our Team — managed from /admin/team, hidden while empty */}
+      {team.length > 0 && (
+        <section className="relative py-10 md:py-10 bg-void">
+          <div className="container-custom">
+            <div className="text-center mb-14">
+              <Reveal y={14}>
+                <span className="badge-chip mb-4">Our Team</span>
+              </Reveal>
+              <Reveal delay={0.08}>
+                <h2 className="text-3xl md:text-4xl font-heading font-bold text-slate-900">Meet the People Behind SK WebTech</h2>
+              </Reveal>
+            </div>
+            <StaggerContainer className="flex flex-wrap justify-center gap-4 sm:gap-6">
+              {team.map((member) => (
+                <StaggerItem key={member.id} className="w-[calc(50%-0.5rem)] sm:w-56 lg:w-64">
+                  <div className="group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white text-center transition-all duration-300 ease-out-expo hover:-translate-y-1 hover:border-primary-500/30 hover:shadow-card-hover">
+                    <div className="relative aspect-square overflow-hidden bg-primary-500/10">
+                      {member.image ? (
+                        <Image
+                          src={member.image}
+                          alt={`${member.name}, ${member.position} at SK WebTech`}
+                          fill
+                          className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                          sizes="(max-width: 640px) 50vw, 256px"
+                        />
+                      ) : (
+                        <div aria-hidden="true" className="flex h-full items-center justify-center text-4xl font-heading font-bold text-primary-400">
+                          {initials(member.name)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-4 sm:p-5">
+                      <h3 className="font-heading font-bold text-slate-900 break-words">{member.name}</h3>
+                      <p className="text-slate-600 text-sm mt-1 break-words">{member.position}</p>
+                    </div>
+                  </div>
+                </StaggerItem>
+              ))}
+            </StaggerContainer>
+          </div>
+        </section>
+      )}
 
       {/* Core Values */}
       <section className="relative py-10 md:py-10 bg-void">

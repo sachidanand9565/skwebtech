@@ -120,3 +120,14 @@ CREATE TABLE IF NOT EXISTS `admin_users` (
 -- (The app also auto-seeds this row on first run if the table is empty, so running this is optional.)
 INSERT IGNORE INTO `admin_users` (`username`, `passwordHash`, `createdAt`, `updatedAt`)
 VALUES ('admin', '$2b$12$7aTx5AG5DW1BGD2aB.CUvur..njroW/f2JKAh6/om25fWUsFpux8K', NOW(), NOW());
+
+-- 8. Team Members Table
+-- People shown in the "Our Team" section of the About page
+CREATE TABLE IF NOT EXISTS `team_members` (
+  `id` VARCHAR(50) NOT NULL,
+  `name` VARCHAR(100) NOT NULL,
+  `position` VARCHAR(100) NOT NULL,
+  `image` VARCHAR(500) NULL,
+  `sortOrder` INT NOT NULL DEFAULT 0, -- lower numbers are shown first
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
